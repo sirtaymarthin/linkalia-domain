@@ -18,11 +18,11 @@
   </url>
   <url>
     <loc>https://linkalia.org/guias</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://linkalia.org/en/guides</loc>
-    <lastmod>2026-11-04</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://linkalia.org/apps-guardar-enlaces</loc>
@@ -89,12 +89,20 @@
     <lastmod>2026-11-04</lastmod>
   </url>
   <url>
-    <loc>https://linkalia.org/compartir-temario-oposiciones</loc>
-    <lastmod>2026-11-04</lastmod>
+    <loc>https://linkalia.org/compartir-lista-de-enlaces</loc>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
-    <loc>https://linkalia.org/en/share-exam-prep-material</loc>
-    <lastmod>2026-11-04</lastmod>
+    <loc>https://linkalia.org/en/share-a-list-of-links</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://linkalia.org/guardar-enlaces-android</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://linkalia.org/en/save-links-android</loc>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://linkalia.org/compartir-apuntes-trabajos-en-grupo</loc>
@@ -102,22 +110,6 @@
   </url>
   <url>
     <loc>https://linkalia.org/en/share-class-notes-group-projects</loc>
-    <lastmod>2026-11-04</lastmod>
-  </url>
-  <url>
-    <loc>https://linkalia.org/comunidad-de-vecinos-compartir-documentos</loc>
-    <lastmod>2026-11-04</lastmod>
-  </url>
-  <url>
-    <loc>https://linkalia.org/en/residents-association-share-documents</loc>
-    <lastmod>2026-11-04</lastmod>
-  </url>
-  <url>
-    <loc>https://linkalia.org/autoescuela-compartir-material-alumnos</loc>
-    <lastmod>2026-11-04</lastmod>
-  </url>
-  <url>
-    <loc>https://linkalia.org/en/driving-school-share-material</loc>
     <lastmod>2026-11-04</lastmod>
   </url>
   <url>
@@ -142,14 +134,6 @@
   </url>
   <url>
     <loc>https://linkalia.org/en/estate-agent-share-properties</loc>
-    <lastmod>2026-11-04</lastmod>
-  </url>
-  <url>
-    <loc>https://linkalia.org/ampa-familias-colegio-compartir-informacion</loc>
-    <lastmod>2026-11-04</lastmod>
-  </url>
-  <url>
-    <loc>https://linkalia.org/en/school-parents-share-information</loc>
     <lastmod>2026-11-04</lastmod>
   </url>
 </urlset>

@@ -3,6 +3,9 @@ Uso: python gen.py <carpeta public de linkalia-domain>"""
 import html, json, os, sys
 from content import ARTICLES, EXISTING, HUB
 from content_groups import GROUPS, GROUPS_HUB
+from new_articles import NEW_ARTICLES
+
+ARTICLES = ARTICLES + NEW_ARTICLES
 
 PUBLIC = sys.argv[1]
 DATE = "2026-11-04"
@@ -10,7 +13,7 @@ SITE = "https://linkalia.org"
 PLAY = "https://play.google.com/store/apps/details?id=com.linkalia"
 
 UI = {
-    "es": {"home": "← Inicio", "updated": "Actualizado el 4 de noviembre de 2026 · Escrito por el equipo de Linkalia",
+    "es": {"home": "← Inicio", "updated": "Actualizado el {date} · Escrito por el equipo de Linkalia",
            "top": "<strong>Linkalia</strong> · Gratis para Android, sin registro y sin anuncios",
            "badge": "Disponible en Google Play", "app": "Linkalia para Android", "hint": "Gratis, sin registro y sin anuncios.",
            "qr_alt": "Código QR de Linkalia en Google Play", "qr": "Escanéalo con el móvil",
@@ -27,7 +30,7 @@ UI = {
                      "En el menú ⋮, toca <strong>Compartir enlace de invitación</strong>: mándalo al grupo de WhatsApp o enseña el <strong>código QR</strong>."],
            "setup_after": "Quien no tenga la app llega a la página para descargarla gratis; no hace falta registrarse ni dar el correo. Como administrador ves quién está en la colección y puedes expulsar (y readmitir) a quien quieras.",
            "demo": "<strong>Míralo en la app:</strong> Linkalia trae de ejemplo la colección «{name}». Al instalarla la tienes en tu biblioteca para ver cómo queda antes de crear la tuya."},
-    "en": {"home": "← Home", "updated": "Updated 4 November 2026 · Written by the Linkalia team",
+    "en": {"home": "← Home", "updated": "Updated {date} · Written by the Linkalia team",
            "top": "<strong>Linkalia</strong> · Free for Android, no sign-up and no ads",
            "badge": "Get it on Google Play", "app": "Linkalia for Android", "hint": "Free, no sign-up and no ads.",
            "qr_alt": "QR code for Linkalia on Google Play", "qr": "Scan it with your phone",
@@ -107,6 +110,11 @@ FONTS = """<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">"""
 
 e = lambda s: html.escape(s, quote=True)
+MONTHS = {"es": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+          "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]}
+def nice_date(iso, lang):
+    y, m, d = (int(x) for x in iso.split("-"))
+    return f"{d} de {MONTHS['es'][m - 1]} de {y}" if lang == "es" else f"{d} {MONTHS['en'][m - 1]} {y}"
 
 
 def play_url(campaign):
@@ -218,8 +226,9 @@ def group_block(a, lang):
 def article(a, lang):
     c, u = a[lang], UI[lang]
     path = c["path"]
+    date = a.get("date", DATE)
     ld = {"@context": "https://schema.org", "@graph": [
-        {"@type": "Article", "headline": c["title"], "inLanguage": lang, "datePublished": DATE, "dateModified": DATE,
+        {"@type": "Article", "headline": c["title"], "inLanguage": lang, "datePublished": date, "dateModified": date,
          "author": {"@type": "Organization", "name": "Linkalia", "url": SITE + "/"},
          "publisher": {"@type": "Organization", "name": "Linkalia", "url": SITE + "/"},
          "image": SITE + u["og"], "mainEntityOfPage": SITE + path},
@@ -237,7 +246,7 @@ def article(a, lang):
     out = head(lang, c["title"], c["desc"], path, a["es"]["path"], a["en"]["path"], ld)
     out += f"""<article>
   <h1>{e(c['h1'])}</h1>
-  <p class="meta">{u['updated']}</p>
+  <p class="meta">{u['updated'].format(date=nice_date(date, lang))}</p>
   <p class="lede">{c['lede']}</p>
   {play_block(lang, camp, 'top')}
 {c['body']}
@@ -298,10 +307,10 @@ for lang in ("es", "en"):
 
 # Sitemap: lo existente + guías + artículos.
 urls = [("/", "2026-11-04"), ("/en/", "2026-11-04"), ("/tutoriales", "2026-10-14"), ("/en/tutorials", "2026-10-14"),
-        ("/guias", DATE), ("/en/guides", DATE),
+        ("/guias", "2026-12-09"), ("/en/guides", "2026-12-09"),
         (EXISTING["es"]["path"], "2026-11-19"), (EXISTING["en"]["path"], "2026-11-19")]
 for a in ARTICLES + GROUPS:
-    urls += [(a["es"]["path"], DATE), (a["en"]["path"], DATE)]
+    urls += [(a["es"]["path"], a.get("date", DATE)), (a["en"]["path"], a.get("date", DATE))]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 sm += "".join(f"  <url>\n    <loc>{SITE}{p}</loc>\n    <lastmod>{d}</lastmod>\n  </url>\n" for p, d in urls)
 sm += "</urlset>\n"
