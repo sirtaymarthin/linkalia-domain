@@ -4,14 +4,18 @@ main = "src/index.js"
 
 # Antes de [assets]: en TOML, lo que va después de una sección pertenece a ella.
 routes = [
-    { pattern = "linkalia.org", custom_domain = true },
-    { pattern = "www.linkalia.org", custom_domain = true }
+    # linkalia.org y www ya no están aquí: apuntan a Google Cloud Run (registros DNS
+    # en Cloudflare, sin proxy), que pide la web a origen.linkalia.org.
+    # Entrada interna para Google Cloud Run (linkalia-android/tools/web-proxy):
+    # linkalia.org se sirve desde Google para que los bloqueos de LaLiga a IPs de
+    # Cloudflare no la tumben, y Google pide la web aquí.
+    { pattern = "origen.linkalia.org", custom_domain = true }
 ]
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
-# Solo pasan por el Worker la portada (inglés o español según el navegador),
-# los vídeos (tutoriales y /video/*: respuestas parciales para Safari) y /play-status
-# (¿está ya la app en Google Play?).
-run_worker_first = ["/", "/index.html", "/tutoriales/*", "/video/*", "/play-status"]
+# Todo pasa por el Worker: la portada (inglés o español según el navegador), los
+# vídeos (respuestas parciales para Safari), /play-status y, en origen.linkalia.org,
+# la cabecera noindex para quien entre ahí directamente.
+run_worker_first = true

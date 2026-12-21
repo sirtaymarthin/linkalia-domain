@@ -1,6 +1,5 @@
-// Solo pasan por aquí la portada (/), /tutoriales/* y /play-status (ver
-// run_worker_first en wrangler.toml); el resto de la web se sirve directamente
-// como ficheros estáticos.
+// Todo pasa por aquí (run_worker_first en wrangler.toml): la portada, los vídeos,
+// /play-status y el resto de ficheros estáticos.
 // Los ficheros estáticos no responden a «Range» y Safari (iPhone, Mac) no
 // reproduce un vídeo si no recibe 206: se recorta aquí. Los vídeos pesan
 // menos de 1 MB, así que basta con leerlos enteros.
@@ -57,8 +56,24 @@ async function home(request, env) {
   return new Response(res.body, { status: res.status, headers });
 }
 
+// origen.linkalia.org es la entrada interna de Google Cloud Run (linkalia.org se
+// sirve desde Google por los bloqueos de LaLiga a IPs de Cloudflare). Si alguien
+// llega a ella directamente, que los buscadores no la indexen como una copia; lo
+// que pide Google (cabecera x-linkalia-via) sale tal cual hacia linkalia.org.
+const ORIGEN = "origen.linkalia.org";
+
 export default {
   async fetch(request, env, ctx) {
+    const res = await serve(request, env, ctx);
+    if (new URL(request.url).hostname !== ORIGEN || request.headers.get("x-linkalia-via")) return res;
+    const out = new Response(res.body, res);
+    out.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return out;
+  },
+};
+
+async function serve(request, env, ctx) {
+  {
     const path = new URL(request.url).pathname;
     if (path === "/play-status") return playStatus(request, ctx);
     if (path === "/" || path === "/index.html") return home(request, env);
@@ -79,5 +94,5 @@ export default {
     headers.set("Content-Length", String(end - start + 1));
     headers.set("Accept-Ranges", "bytes");
     return new Response(body.slice(start, end + 1), { status: 206, headers });
-  },
-};
+  }
+}
