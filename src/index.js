@@ -96,11 +96,34 @@ export default {
   },
 };
 
+/** Lotería de Navidad (/loteria): el premio de un número según la API pública de
+ * El País, que no deja consultarla desde el navegador (sin CORS). Solo números de
+ * 5 cifras; respuesta guardada 60 s. Devuelve tal cual su JSON ({error, premio…}). */
+async function loteriaElPais(request, ctx) {
+  const n = new URL(request.url).searchParams.get("n") || "";
+  if (!/^\d{1,5}$/.test(n)) return new Response('{"error":"bad_number"}', { status: 400, headers: { "Content-Type": "application/json" } });
+  const cache = caches.default;
+  const key = new Request("https://linkalia.org/loteria/elpais?n=" + Number(n));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  let body = '{"error":"unavailable"}';
+  try {
+    const r = await fetch("https://api.elpais.com/ws/LoteriaNavidadPremiados?n=" + Number(n), { cf: { cacheTtl: 60 } });
+    const t = await r.text();
+    const i = t.indexOf("=");
+    body = JSON.stringify(JSON.parse(i >= 0 ? t.slice(i + 1) : t));
+  } catch (_) {}
+  const res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 async function serve(request, env, ctx) {
   {
     const path = new URL(request.url).pathname;
     if (path === "/play-status") return playStatus(request, ctx);
     if (path === "/aviso") return aviso(request, env);
+    if (path === "/loteria/elpais") return loteriaElPais(request, ctx);
     if (path === "/" || path === "/index.html") return home(request, env);
     const res = await env.ASSETS.fetch(request);
     const range = request.headers.get("Range");
