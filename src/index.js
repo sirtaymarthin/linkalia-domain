@@ -56,6 +56,30 @@ async function home(request, env) {
   return new Response(res.body, { status: res.status, headers });
 }
 
+// POST /aviso {email, platform, lang, web} → guarda el correo de quien quiere que
+// le avisen cuando Linkalia salga en iOS (lo ve el panel, sección «Avisos de iOS»).
+// [web] es un campo oculto: si viene relleno es un robot y se responde «ok» sin
+// guardar. Como mucho 100 correos nuevos por hora en total (linkalia.org llega por
+// el proxy de Google, que no pasa la IP de quien visita: no se puede limitar por IP).
+async function aviso(request, env) {
+  const json = (o, status = 200) => new Response(JSON.stringify(o), {
+    status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  if (request.method !== "POST") return json({ error: "method" }, 405);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "bad_json" }, 400); }
+  if (body && body.web) return json({ ok: true });
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "bad_email" }, 400);
+  const platform = body?.platform === "ios" ? "ios" : "other";
+  const lang = typeof body?.lang === "string" ? body.lang.slice(0, 5) : null;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS avisos (email TEXT NOT NULL, platform TEXT NOT NULL, lang TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (email, platform))").run();
+  const recent = await env.DB.prepare("SELECT COUNT(*) n FROM avisos WHERE created_at > ?").bind(Date.now() - 3600_000).first();
+  if ((recent?.n || 0) >= 100) return json({ error: "rate_limited" }, 429);
+  await env.DB.prepare("INSERT INTO avisos (email, platform, lang, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email, platform) DO NOTHING")
+    .bind(email, platform, lang, Date.now()).run();
+  return json({ ok: true });
+}
+
 // origen.linkalia.org es la entrada interna de Google Cloud Run (linkalia.org se
 // sirve desde Google por los bloqueos de LaLiga a IPs de Cloudflare). Si alguien
 // llega a ella directamente, que los buscadores no la indexen como una copia; lo
@@ -76,6 +100,7 @@ async function serve(request, env, ctx) {
   {
     const path = new URL(request.url).pathname;
     if (path === "/play-status") return playStatus(request, ctx);
+    if (path === "/aviso") return aviso(request, env);
     if (path === "/" || path === "/index.html") return home(request, env);
     const res = await env.ASSETS.fetch(request);
     const range = request.headers.get("Range");

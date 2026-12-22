@@ -12,6 +12,14 @@ routes = [
     { pattern = "origen.linkalia.org", custom_domain = true }
 ]
 
+
+# La base de datos de Linkalia (la misma que sync.linkalia.org y el panel): aquí
+# solo se guardan los correos del aviso de iOS (tabla avisos, ver /aviso).
+[[d1_databases]]
+binding = "DB"
+database_name = "linkalia-sync"
+database_id = "8a944e30-6a5a-4225-950b-f8de33073a13"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
