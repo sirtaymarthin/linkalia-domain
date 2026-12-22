@@ -89,6 +89,9 @@
     .ios-soon { margin-top: 1rem; max-width: 30rem; padding: 1rem 1.25rem; border-radius: 20px; background: var(--ink-2); border: 1px solid var(--line); }
     .ios-soon p { font-size: 0.95rem; margin-bottom: 0.7rem; }
     .ios-soon p b { color: var(--brand-light); }
+    .loteria-link { display: inline-block; margin: 0.6rem 0 0; font-size: 0.9rem; color: var(--brand-light); text-decoration: none; border-bottom: 1px dashed rgba(239,181,201,0.5); }
+    .loteria-link:hover { color: #fff; border-bottom-color: #fff; }
+    .loteria-link[hidden] { display: none; }
     .ios-soon form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .ios-soon input[type=email] { flex: 1; min-width: 12rem; padding: 0.7rem 0.9rem; border-radius: 12px; border: 1px solid var(--line); background: var(--ink); color: var(--paper); font: inherit; }
     .ios-soon button { padding: 0.7rem 1.1rem; border-radius: 12px; border: 0; background: var(--brand); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
@@ -770,6 +773,9 @@
       <span class="txt"><b>Linkalia ya está en la web</b><span>Tus colecciones también en el ordenador.</span></span>
       <span class="go">Abrir →</span>
     </a>
+    <!-- Lotería de Navidad: solo hasta el 23 de diciembre de 2026 a las 10:30 (hora de Madrid). -->
+    <a class="loteria-link" id="loteria-link" href="/loteria" hidden>🎄 Lotería de Navidad: comprueba tu décimo →</a>
+    <script>(function(){var a=document.getElementById("loteria-link");if(Date.now()<Date.parse("2026-12-23T10:30:00+01:00"))a.hidden=false;else a.remove();})();</script>
     <div class="download-wrap">
       <div class="play-row">
         <a class="soon" href="https://play.google.com/store/apps/details?id=com.linkalia" rel="noopener">
