@@ -44,7 +44,9 @@
   .card { background:var(--card); border:1px solid rgba(239,181,201,.18); border-radius:18px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
   .head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   h1 { font-size:1.35rem; margin:0 0 4px; }
-  .refresh { font:inherit; font-size:.9rem; font-weight:700; padding:8px 12px; border-radius:999px; border:1px solid var(--brand-light); background:none; color:var(--brand-light); cursor:pointer; white-space:nowrap; }
+  .refresh { font:inherit; font-size:1rem; font-weight:800; padding:11px 18px; border-radius:12px; border:0; background:var(--brand); color:#fff; cursor:pointer; white-space:nowrap; box-shadow:0 4px 14px rgba(194,42,95,.45); }
+  .refresh:hover { filter:brightness(1.12); }
+  @media (max-width: 460px) { .head { flex-direction:column; align-items:stretch; } .refresh { width:100%; margin:6px 0 2px; } }
   .refresh[disabled] { opacity:.5; cursor:default; }
   .status { font-size:.9rem; color:var(--muted); margin:4px 0 16px; }
   .status .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); margin-right:6px; animation:pulse 1.6s infinite; }
@@ -130,7 +132,7 @@
   <p class="legal">
     Resultados orientativos, que se actualizan solos cada minuto mientras la página está abierta. Se calculan con la lista de números
     premiados que publica <a href="https://api-loteria.pabloclementeperez.com/output/LoteriaNavidad.json" rel="noopener">api-loteria</a>
-    (fuente no oficial) y las reglas del sorteo (aproximaciones, centenas, dos últimas cifras y reintegro). Importes brutos: los premios de más de 40.000 € por décimo
+    (fuente no oficial), que ya suma los premios de aproximaciones, centenas y dos últimas cifras. Importes brutos: los premios de más de 40.000 € por décimo
     tienen una retención del 20 % sobre lo que pase de esa cifra. La única lista válida para cobrar es la oficial de
     <a href="https://www.loteriasyapuestas.es/" rel="noopener">Loterías y Apuestas del Estado</a>: compruébalo siempre allí o en tu administración.
     Linkalia no tiene relación con Loterías y Apuestas del Estado.
@@ -140,7 +142,6 @@
 <script>
 (() => {
   const FEED = "https://api-loteria.pabloclementeperez.com/output/LoteriaNavidad.json";
-  const TOTAL_BOMBO = 1807; // 1 + 1 + 1 + 2 cuartos + 8 quintos + 1.794 de pedrea
   const KEY = "loteria-navidad-2026";
   const eur = (v) => v.toLocaleString("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: v % 1 ? 2 : 0 });
   const pad = (n) => String(n).padStart(5, "0");
@@ -152,53 +153,61 @@
   const MAIN = { 4000000: "1.er premio (El Gordo)", 1250000: "2.º premio", 500000: "3.er premio", 200000: "4.º premio", 60000: "5.º premio" };
 
   function analyse() {
-    const prizes = new Map(); // número → euros por serie
+    const prizes = new Map(); // número → euros por serie (la lista ya suma los derivados)
     for (const [k, v] of Object.entries(feed || {})) if (/^\d+$/.test(k)) prizes.set(+k, +v);
-    const values = new Set(prizes.values());
-    // Si la lista llega a traer ya los premios derivados (aproximaciones…), se usa tal cual.
-    const derivedInFeed = values.has(20000) || values.has(12500) || values.has(9600);
-    const find = (v) => [...prizes].filter(([, x]) => x === v).map(([n]) => n);
-    return { prizes, derivedInFeed, gordo: find(4000000)[0], segundo: find(1250000)[0], tercero: find(500000)[0], cuartos: find(200000), quintos: find(60000) };
+    // Los premios del bombo, por su importe (el número que los gana lleva ese importe,
+    // a veces más algún derivado: se busca el mayor de cada categoría).
+    const at = (min, max) => [...prizes].filter(([, x]) => x >= min && x < max).map(([n]) => n);
+    const gordo = at(4000000, 1e9)[0], segundo = at(1250000, 4000000)[0], tercero = at(500000, 1250000)[0];
+    const cuartos = at(200000, 500000), quintos = at(60000, 200000);
+    // ¿Trae ya el reintegro? (importes de 200 € por serie, o que acaban en 200)
+    const reintegroInFeed = [...prizes.values()].some((x) => x % 1000 === 200);
+    const main = (gordo !== undefined) + (segundo !== undefined) + (tercero !== undefined) + cuartos.length + quintos.length;
+    return { prizes, gordo, segundo, tercero, cuartos, quintos, reintegroInFeed, main };
   }
 
-  /** Premio por décimo de un número, con el desglose. */
+  /** Premio por décimo de un número (de la lista) y por qué (según las reglas del sorteo). */
   function check(n, a) {
-    const parts = [];
-    let serie = 0;
-    const add = (euros, why) => { serie += euros; parts.push(why); };
     // El País, cuando ya da el número, manda: trae el premio total por décimo.
     if (elpais.has(n)) { const p = elpais.get(n); return { decimo: p, parts: p > 0 ? ["Premio total (El País)"] : [] }; }
-    const own = a.prizes.get(n);
-    if (a.derivedInFeed) { if (own) add(own, MAIN[own] || "Premio"); return { decimo: serie / 10, parts }; }
-    if (own) add(own, MAIN[own] || "Pedrea");
+    let serie = a.prizes.get(n) || 0;
+    const parts = [];
     const near = (p) => p !== undefined && [(p + 1) % 100000, (p + 99999) % 100000].includes(n);
     const hundred = (p) => p !== undefined && p !== n && Math.floor(p / 100) === Math.floor(n / 100);
     const two = (p) => p !== undefined && p !== n && p % 100 === n % 100;
-    if (near(a.gordo)) add(20000, "Aproximación al 1.er premio");
-    if (near(a.segundo)) add(12500, "Aproximación al 2.º premio");
-    if (near(a.tercero)) add(9600, "Aproximación al 3.er premio");
-    if (hundred(a.gordo)) add(1000, "Centena del 1.er premio");
-    if (hundred(a.segundo)) add(1000, "Centena del 2.º premio");
-    if (hundred(a.tercero)) add(1000, "Centena del 3.er premio");
-    for (const c of a.cuartos) if (hundred(c)) add(1000, "Centena de un 4.º premio");
-    if (two(a.gordo)) add(1000, "Dos últimas cifras del 1.er premio");
-    if (two(a.segundo)) add(1000, "Dos últimas cifras del 2.º premio");
-    if (two(a.tercero)) add(1000, "Dos últimas cifras del 3.er premio");
-    if (a.gordo !== undefined && a.gordo !== n && a.gordo % 10 === n % 10) add(200, "Reintegro");
+    let derived = 0;
+    if (n === a.gordo) parts.push("1.er premio (El Gordo)");
+    if (n === a.segundo) parts.push("2.º premio");
+    if (n === a.tercero) parts.push("3.er premio");
+    if (a.cuartos.includes(n)) parts.push("4.º premio");
+    if (a.quintos.includes(n)) parts.push("5.º premio");
+    if (near(a.gordo)) { parts.push("Aproximación al 1.er premio"); derived += 20000; }
+    if (near(a.segundo)) { parts.push("Aproximación al 2.º premio"); derived += 12500; }
+    if (near(a.tercero)) { parts.push("Aproximación al 3.er premio"); derived += 9600; }
+    for (const [p, t] of [[a.gordo, "1.er"], [a.segundo, "2.º"], [a.tercero, "3.er"]]) if (hundred(p)) { parts.push(`Centena del ${t} premio`); derived += 1000; }
+    for (const c of a.cuartos) if (hundred(c)) { parts.push("Centena de un 4.º premio"); derived += 1000; }
+    for (const [p, t] of [[a.gordo, "1.er"], [a.segundo, "2.º"], [a.tercero, "3.er"]]) if (two(p)) { parts.push(`Dos últimas cifras del ${t} premio`); derived += 1000; }
+    const isMain = parts.some((x) => / premio$|Gordo/.test(x) && !/Centena|Dos últimas|Aproximación/.test(x));
+    if (!isMain && serie - derived >= 1000) parts.unshift("Pedrea");
+    // Reintegro: si la lista aún no lo trae, se añade aquí.
+    if (a.gordo !== undefined && a.gordo !== n && a.gordo % 10 === n % 10) {
+      parts.push("Reintegro");
+      if (!a.reintegroInFeed) serie += 200;
+    }
+    if (serie === 0) parts.length = 0;
     return { decimo: serie / 10, parts };
   }
 
   function render() {
     const st = document.getElementById("status");
     const a = analyse();
-    const out = a.prizes.size;
-    const done = out >= TOTAL_BOMBO || a.derivedInFeed;
+    const done = a.main >= 13; // 1.º, 2.º, 3.º, 2 cuartos y 8 quintos
     const at = updatedAt ? ` Comprobado a las ${updatedAt.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}.` : "";
     if (feedError && !feed) st.innerHTML = '<span class="dot" style="background:#e5484d"></span>No se han podido cargar los resultados. Pulsa «Comprobar de nuevo» en un momento.';
     else if (feed) {
       st.className = "status" + (done ? " done" : "");
       const stale = !done && feedModified && Date.now() - feedModified > 10 * 60000;
-      st.innerHTML = '<span class="dot"' + (stale ? ' style="background:#f5a524"' : "") + '></span>' + (done ? "Sorteo terminado." : `Sorteo en marcha: han salido ${out.toLocaleString("es-ES")} de ${TOTAL_BOMBO.toLocaleString("es-ES")} premios.`) + at +
+      st.innerHTML = '<span class="dot"' + (stale ? ' style="background:#f5a524"' : "") + '></span>' + (done ? "Ya han salido todos los premios principales." : `Sorteo en marcha: han salido ${a.main} de los 13 premios principales${a.gordo === undefined ? " (el Gordo, todavía no)" : ""}.`) + at +
         (stale ? ` <b style="color:#f5a524">Ojo: la lista de premiados no se actualiza desde las ${new Date(feedModified).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}; pueden faltar los últimos números. Compruébalo también en la web oficial.</b>` : "") +
         (feedError ? " (Último intento fallido: se muestran los resultados anteriores.)" : "");
     }
