@@ -132,7 +132,7 @@
   <p class="legal">
     Resultados orientativos, que se actualizan solos cada minuto mientras la página está abierta. Se calculan con la lista de números
     premiados que publica <a href="https://api-loteria.pabloclementeperez.com/output/LoteriaNavidad.json" rel="noopener">api-loteria</a>
-    (fuente no oficial), que ya suma los premios de aproximaciones, centenas y dos últimas cifras. Importes brutos: los premios de más de 40.000 € por décimo
+    (fuente no oficial) y las reglas del sorteo (aproximaciones, centenas, dos últimas cifras y reintegro). Importes brutos: los premios de más de 40.000 € por décimo
     tienen una retención del 20 % sobre lo que pase de esa cifra. La única lista válida para cobrar es la oficial de
     <a href="https://www.loteriasyapuestas.es/" rel="noopener">Loterías y Apuestas del Estado</a>: compruébalo siempre allí o en tu administración.
     Linkalia no tiene relación con Loterías y Apuestas del Estado.
@@ -166,34 +166,36 @@
     return { prizes, gordo, segundo, tercero, cuartos, quintos, reintegroInFeed, main };
   }
 
-  /** Premio por décimo de un número (de la lista) y por qué (según las reglas del sorteo). */
+  /** Premio por décimo de un número. Lo que dicen las reglas del sorteo (premio
+   * principal, aproximaciones, centenas, dos últimas cifras y reintegro) se calcula
+   * aquí; la lista puede ir por detrás con esos miles de números. Se queda con lo
+   * mayor entre la lista (que además trae la pedrea) y ese cálculo. */
   function check(n, a) {
     // El País, cuando ya da el número, manda: trae el premio total por décimo.
     if (elpais.has(n)) { const p = elpais.get(n); return { decimo: p, parts: p > 0 ? ["Premio total (El País)"] : [] }; }
-    let serie = a.prizes.get(n) || 0;
+    const fromList = a.prizes.get(n) || 0;
     const parts = [];
+    let rules = 0;
+    const add = (euros, why) => { rules += euros; parts.push(why); };
     const near = (p) => p !== undefined && [(p + 1) % 100000, (p + 99999) % 100000].includes(n);
     const hundred = (p) => p !== undefined && p !== n && Math.floor(p / 100) === Math.floor(n / 100);
     const two = (p) => p !== undefined && p !== n && p % 100 === n % 100;
-    let derived = 0;
-    if (n === a.gordo) parts.push("1.er premio (El Gordo)");
-    if (n === a.segundo) parts.push("2.º premio");
-    if (n === a.tercero) parts.push("3.er premio");
-    if (a.cuartos.includes(n)) parts.push("4.º premio");
-    if (a.quintos.includes(n)) parts.push("5.º premio");
-    if (near(a.gordo)) { parts.push("Aproximación al 1.er premio"); derived += 20000; }
-    if (near(a.segundo)) { parts.push("Aproximación al 2.º premio"); derived += 12500; }
-    if (near(a.tercero)) { parts.push("Aproximación al 3.er premio"); derived += 9600; }
-    for (const [p, t] of [[a.gordo, "1.er"], [a.segundo, "2.º"], [a.tercero, "3.er"]]) if (hundred(p)) { parts.push(`Centena del ${t} premio`); derived += 1000; }
-    for (const c of a.cuartos) if (hundred(c)) { parts.push("Centena de un 4.º premio"); derived += 1000; }
-    for (const [p, t] of [[a.gordo, "1.er"], [a.segundo, "2.º"], [a.tercero, "3.er"]]) if (two(p)) { parts.push(`Dos últimas cifras del ${t} premio`); derived += 1000; }
-    const isMain = parts.some((x) => / premio$|Gordo/.test(x) && !/Centena|Dos últimas|Aproximación/.test(x));
-    if (!isMain && serie - derived >= 1000) parts.unshift("Pedrea");
-    // Reintegro: si la lista aún no lo trae, se añade aquí.
-    if (a.gordo !== undefined && a.gordo !== n && a.gordo % 10 === n % 10) {
-      parts.push("Reintegro");
-      if (!a.reintegroInFeed) serie += 200;
-    }
+    if (n === a.gordo) add(4000000, "1.er premio (El Gordo)");
+    if (n === a.segundo) add(1250000, "2.º premio");
+    if (n === a.tercero) add(500000, "3.er premio");
+    if (a.cuartos.includes(n)) add(200000, "4.º premio");
+    if (a.quintos.includes(n)) add(60000, "5.º premio");
+    if (near(a.gordo)) add(20000, "Aproximación al 1.er premio");
+    if (near(a.segundo)) add(12500, "Aproximación al 2.º premio");
+    if (near(a.tercero)) add(9600, "Aproximación al 3.er premio");
+    for (const [p, t] of [[a.gordo, "1.er"], [a.segundo, "2.º"], [a.tercero, "3.er"]]) if (hundred(p)) add(1000, `Centena del ${t} premio`);
+    for (const c of a.cuartos) if (hundred(c)) add(1000, "Centena de un 4.º premio");
+    for (const [p, t] of [[a.gordo, "1.er"], [a.segundo, "2.º"], [a.tercero, "3.er"]]) if (two(p)) add(1000, `Dos últimas cifras del ${t} premio`);
+    if (a.gordo !== undefined && a.gordo !== n && a.gordo % 10 === n % 10) add(200, "Reintegro");
+    // Lo que la lista da de más (sin ser de un premio principal) es pedrea.
+    const isMain = n === a.gordo || n === a.segundo || n === a.tercero || a.cuartos.includes(n) || a.quintos.includes(n);
+    if (!isMain && fromList - rules >= 1000) parts.unshift("Pedrea");
+    const serie = Math.max(fromList, rules);
     if (serie === 0) parts.length = 0;
     return { decimo: serie / 10, parts };
   }
